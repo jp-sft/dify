@@ -104,6 +104,12 @@ class WorkflowEntry:
                 yield event
         except GenerateTaskStoppedError:
             pass
+        except (ValueError, RuntimeError) as e:
+            logger.warning(f"Workflow execution stopped due to an expected error: {str(e)}")
+            if callbacks:
+                for callback in callbacks:
+                    callback.on_event(event=GraphRunFailedEvent(error=str(e)))
+            return
         except Exception as e:
             logger.exception("Unknown Error when workflow entry running")
             if callbacks:
