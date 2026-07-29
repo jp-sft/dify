@@ -26,7 +26,28 @@ def parse_json_markdown(json_string: str) -> dict:
                 break
     if start_index != -1 and end_index != -1 and start_index < end_index:
         extracted_content = json_string[start_index:end_index].strip()
-        parsed = json.loads(extracted_content)
+        try:
+            parsed = json.loads(extracted_content)
+        except json.JSONDecodeError:
+            # try to repair common issues
+            # remove control characters
+            import re
+            extracted_content = re.sub(r'[\x00-\x1f\x7f-\x9f]', '', extracted_content)
+            # try to fix missing commas before braces/brackets
+            extracted_content = re.sub(r'}\s*{', '}, {', extracted_content)
+            extracted_content = re.sub(r']\s*\[', '], [', extracted_content)
+            # handle cases where there are trailing commas which json.loads doesn't like
+            extracted_content = re.sub(r',\s*([\]}])', r'\1', extracted_content)
+            try:
+                parsed = json.loads(extracted_content)
+            except json.JSONDecodeError:
+                # fall back to json_repair if available
+                try:
+                    from json_repair import repair_json
+                    parsed = json.loads(repair_json(extracted_content))
+                except ImportError:
+                    # re-raise original if fix failed
+                    parsed = json.loads(extracted_content)
     else:
         raise ValueError("could not find json block in the output.")
 
