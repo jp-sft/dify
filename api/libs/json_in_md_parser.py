@@ -26,7 +26,17 @@ def parse_json_markdown(json_string: str) -> dict:
                 break
     if start_index != -1 and end_index != -1 and start_index < end_index:
         extracted_content = json_string[start_index:end_index].strip()
-        parsed = json.loads(extracted_content)
+        try:
+            parsed = json.loads(extracted_content)
+        except json.JSONDecodeError:
+            # try to fix some common llm json errors, like trailing commas
+            try:
+                # remove trailing commas before } or ]
+                import re
+                fixed_content = re.sub(r',\s*([}\]])', r'\1', extracted_content)
+                parsed = json.loads(fixed_content)
+            except Exception:
+                raise
     else:
         raise ValueError("could not find json block in the output.")
 
