@@ -19,6 +19,7 @@ from core.workflow.nodes.llm import (
     LLMNodeCompletionModelPromptTemplate,
 )
 from core.workflow.utils.variable_template_parser import VariableTemplateParser
+from core.llm_generator.output_parser.errors import OutputParserError
 from libs.json_in_md_parser import parse_and_check_json_markdown
 from models.workflow import WorkflowNodeExecutionStatus
 
@@ -113,8 +114,15 @@ class QuestionClassifierNode(LLMNode):
 
             category_name = node_data.classes[0].name
             category_id = node_data.classes[0].id
-            result_text_json = parse_and_check_json_markdown(result_text, [])
-            # result_text_json = json.loads(result_text.strip('```JSON\n'))
+            try:
+                result_text_json = parse_and_check_json_markdown(result_text, [])
+            except OutputParserError:
+                # for some model, it might returned a plain string
+                result_text_json = {
+                    "category_name": result_text,
+                    "category_id": ""
+                }
+
             if "category_name" in result_text_json and "category_id" in result_text_json:
                 category_id_result = result_text_json["category_id"]
                 classes = node_data.classes
